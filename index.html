@@ -1286,7 +1286,8 @@ async function loadMyPageLoyalty(){
     balanceEl.textContent=won(balance);
     if(hintEl)hintEl.textContent='적립금은 상품 주문금액이 3만원 이상일 때 주문에서 사용할 수 있어요.';
     try{
-      const {data:history,error:historyError}=await sb.from('loyalty_point_transactions').select('amount,reason,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(5);
+      const {data:historyRaw,error:historyError}=await sb.from('loyalty_point_transactions').select('id,amount,reason,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(60);
+      const history=customerVisiblePointHistory(historyRaw).slice(0,5);
       if(!historyError&&Array.isArray(history)&&history.length&&historyEl){
         historyEl.hidden=false;
         historyEl.innerHTML=history.map(row=>{const amount=Number(row.amount)||0;const date=row.created_at?new Date(row.created_at).toLocaleDateString('ko-KR'):'-';return `<div class="loyaltyHistoryRow"><span>${safeText(date)} · ${safeText(row.reason||'적립금 내역')}</span><b>${amount>0?'+':''}${won(amount)}</b></div>`}).join('');
@@ -1299,6 +1300,14 @@ async function loadMyPageLoyalty(){
   }
 }
 
+/* 관리자가 적립금 지급을 취소한 경우, 고객 화면에는 그 지급도 취소도 보이지 않아요 (잔액만 반영돼요) */
+function customerVisiblePointHistory(rows){
+  if(!Array.isArray(rows))return [];
+  const CANCEL_RE=/^\[관리자취소 #([^\]]+)\]/;
+  const cancelled=new Set();
+  rows.forEach(r=>{const m=String(r.reason||'').match(CANCEL_RE);if(m)cancelled.add(m[1])});
+  return rows.filter(r=>!CANCEL_RE.test(String(r.reason||''))&&!cancelled.has(String(r.id)));
+}
 async function openLogin(){
   closeAll();
   const el=document.getElementById('login');

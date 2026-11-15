@@ -28,6 +28,7 @@
 @media(min-width:900px){.wrap{max-width:1440px;padding:28px 36px}.productAdminGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.productCardBody{padding:13px}.productCardName{font-size:15px}.productCardMeta{font-size:12px}.productCardActions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.productCardActions button{font-size:11px;padding:9px 6px}.box{padding:24px}}
 .productSearchTools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}.productSearchTools input{flex:1;min-width:180px}.productSearchTools button{white-space:nowrap}.productCard{position:relative}.productCardImgWrap{position:relative;width:100%;aspect-ratio:1/1;overflow:hidden;background:#eee8df}.productCardImgWrap .productCardImg{height:100%;aspect-ratio:auto}.soldOutOverlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,253,249,.48);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);color:#fff;font-weight:800;font-size:clamp(20px,3vw,32px);letter-spacing:3px;text-shadow:0 2px 8px rgba(0,0,0,.5);pointer-events:none}.soldOutOverlay span{border:2px solid rgba(255,255,255,.9);padding:8px 14px;transform:rotate(-8deg)}
 .adminTypeBar{margin-top:6px;align-items:center}.adminTypeBar .typeBarLabel{font-size:11px;color:var(--muted);margin-right:2px;white-space:nowrap}
+.pointCancelledTag{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:#eadfd6;color:#8a6a52;font-size:10px;font-weight:600}
 </style>
 <style>
 .adminSectionNav{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 14px;padding:4px}
@@ -2898,6 +2899,35 @@ async function saveMemberPointsGrant(memberId){
     await loadMembers();
   }catch(e){if(button){button.disabled=false;button.textContent='적립금 지급'}alert('적립금 지급에 실패했어요.\n\n'+(e.message||e)+'\n\nSQL 설정과 관리자 권한을 확인해주세요.')}
 }
+/* 적립금 지급 취소 (관리자 전용)
+   - 지급 내역 1건을 취소하면 같은 금액만큼 차감(-) 내역이 추가돼서 잔액이 줄어요. (원래 지급 내역은 삭제하지 않고 '취소됨'으로 남아요)
+   - 취소 내역은 관리자 화면에만 보이고, 고객 마이페이지에는 지급·취소 모두 표시되지 않아요. */
+async function cancelMemberPoints(memberId,txId){
+  try{
+    const rows=await api('/rest/v1/loyalty_point_transactions?select=id,amount,reason,user_id&id=eq.'+encodeURIComponent(String(txId)));
+    const tx=Array.isArray(rows)?rows[0]:null;
+    if(!tx)return alert('적립금 내역을 찾지 못했어요.');
+    const amount=Number(tx.amount)||0;
+    if(amount<=0)return alert('지급된 적립금만 취소할 수 있어요.');
+    if(/^\[관리자취소 #/.test(String(tx.reason||'')))return alert('취소 내역은 다시 취소할 수 없어요.');
+    const dup=await api('/rest/v1/loyalty_point_transactions?select=id&user_id=eq.'+encodeURIComponent(String(memberId))+'&reason=like.'+encodeURIComponent('[관리자취소 #'+txId+']*')+'&limit=1');
+    if(Array.isArray(dup)&&dup.length)return alert('이미 취소 처리된 적립금이에요.');
+    const bal=Number(window.__memberCtx?.pointBalanceByUser?.[String(memberId)]);
+    const low=Number.isFinite(bal)&&bal<amount;
+    const note=prompt(`${amount.toLocaleString('ko-KR')}원 적립금 지급을 취소할까요?\n\n· 취소하면 회원 잔액에서 ${amount.toLocaleString('ko-KR')}원이 차감돼요.\n· 고객 화면에는 이 지급도, 취소도 보이지 않아요.\n`+(low?`· 현재 잔액(${bal.toLocaleString('ko-KR')}원)이 취소 금액보다 적어요. 이미 사용한 만큼은 이후 지급되는 적립금에서 차감돼요.\n`:'')+`\n취소 사유를 입력해주세요. (관리자만 볼 수 있어요 · 비워도 돼요)`,'');
+    if(note===null)return;
+    const reason=`[관리자취소 #${txId}] ${tx.reason||'적립금'} 지급 취소${String(note).trim()?' · '+String(note).trim():''}`;
+    try{
+      await api('/rest/v1/loyalty_point_transactions',{method:'POST',body:JSON.stringify({user_id:memberId,amount:-amount,reason,created_by:userId}),headers:{'Prefer':'return=minimal'}});
+    }catch(e1){
+      try{await api('/rest/v1/rpc/admin_cancel_loyalty_points',{method:'POST',body:JSON.stringify({p_tx_id:String(txId),p_reason:reason}),headers:{'Prefer':'return=minimal'}})}
+      catch(e2){throw new Error((e1.message||e1)+'\n\n※ BYJAEI_point_cancel.sql을 Supabase에서 한 번 실행하면 해결돼요.')}
+    }
+    alert(amount.toLocaleString('ko-KR')+'원 적립금을 취소했어요.');
+    await loadMembers();
+    try{await toggleMemberPointHistory(memberId)}catch(_){}
+  }catch(e){alert('적립금 취소에 실패했어요.\n\n'+(e.message||e))}
+}
 async function toggleMemberPointHistory(memberId){
   const box=document.getElementById('memberPointHistory_'+memberId);if(!box)return;
   if(!box.hidden){box.hidden=true;return}
@@ -2905,12 +2935,18 @@ async function toggleMemberPointHistory(memberId){
   try{
     const rows=await api('/rest/v1/loyalty_point_transactions?select=id,amount,reason,order_id,created_at&user_id=eq.'+encodeURIComponent(String(memberId))+'&order=created_at.desc&limit=100');
     if(!Array.isArray(rows)||!rows.length){box.innerHTML='<div class="memberPointHistoryTitle">적립금 지급·사용 내역</div><div class="smallText">아직 내역이 없어요.</div>';return}
-    box.innerHTML='<div class="memberPointHistoryTitle">적립금 지급·사용 내역 (최신 100건)</div>'+rows.map(row=>{
+    const CANCEL_RE=/^\[관리자취소 #([^\]]+)\]/;
+    const cancelledIds=new Set();rows.forEach(r=>{const m=String(r.reason||'').match(CANCEL_RE);if(m)cancelledIds.add(m[1])});
+    box.innerHTML='<div class="memberPointHistoryTitle">적립금 지급·사용 내역 (최신 100건) <span class="smallText">· 취소 내역은 관리자만 볼 수 있어요</span></div>'+rows.map(row=>{
       const amount=Number(row.amount)||0;
+      const isCancelRow=CANCEL_RE.test(String(row.reason||''));
+      const isCancelled=cancelledIds.has(String(row.id));
       const date=row.created_at?new Date(row.created_at).toLocaleString('ko-KR',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'날짜 정보 없음';
-      const kind=amount>0?'지급':'사용';
+      const kind=isCancelRow?'취소':(amount>0?'지급':'사용');
       const orderText=row.order_id?`<br>주문번호 · ${escapeOrderText(row.order_id)}`:'';
-      return `<div class="memberPointHistoryRow"><div class="details"><b>${kind} · ${escapeOrderText(date)}</b>${escapeOrderText(row.reason||'적립금 내역')}${orderText}</div><div class="amount">${amount>0?'+':''}${Math.abs(amount).toLocaleString('ko-KR')}원</div></div>`;
+      const cancelBtn=(amount>0&&!isCancelRow&&!isCancelled)?`<br><button type="button" class="secondary" style="margin-top:4px;padding:4px 9px;font-size:11px" onclick="cancelMemberPoints('${escapeOrderText(memberId)}','${escapeOrderText(row.id)}')">적립금 취소</button>`:'';
+      const cancelledTag=isCancelled?' <span class="pointCancelledTag">취소됨</span>':'';
+      return `<div class="memberPointHistoryRow"${isCancelled?' style="opacity:.55"':''}><div class="details"><b>${kind} · ${escapeOrderText(date)}${cancelledTag}</b>${escapeOrderText(row.reason||'적립금 내역')}${orderText}${cancelBtn}</div><div class="amount"${isCancelled?' style="text-decoration:line-through"':''}>${amount>0?'+':''}${Math.abs(amount).toLocaleString('ko-KR')}원</div></div>`;
     }).join('');
   }catch(e){box.innerHTML='<div class="memberPointHistoryTitle">적립금 지급·사용 내역</div><div class="smallText">내역을 불러오지 못했어요: '+escapeOrderText(e.message||e)+'</div>'}
 }
