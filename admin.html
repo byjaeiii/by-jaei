@@ -2857,7 +2857,7 @@ function renderMembers(){
       const grantButton=!m.is_admin&&!m.withdrawn&&!pointsSetupError?`<button type="button" class="secondary" onclick="grantMemberPoints('${safeId}')">적립금 지급</button>`:'';
       const historyButton=!m.is_admin&&!pointsSetupError?`<button type="button" class="secondary" onclick="toggleMemberPointHistory('${safeId}')">적립금 지급·사용 내역</button>`:'';
       const statusButtons=m.is_admin?'<span class="smallText">관리자</span>':m.withdrawn?'<span class="smallText">탈퇴처리</span>':`${m.approved?`<button class="secondary" onclick="setApproval('${safeId}',false)">승인취소</button>`:`<button onclick="setApproval('${safeId}',true)">승인</button>`}<button class="secondary" onclick="withdrawMember('${safeId}')">탈퇴처리</button>`;
-      return `<div class="memberRow"><div><b>${escapeOrderText(m.name||'이름 없음')}</b><div class="smallText">${escapeOrderText(m.email||'')}${m.phone?'<br>연락처 · '+escapeOrderText(m.phone):''}${m.referral_source?'<br>가입경로 · '+escapeOrderText(m.referral_source):''}<br>${status}</div><div class="memberPointsInline"><span>${pointLabel}</span>${grantButton}${historyButton}</div><div class="memberPointHistory" id="memberPointHistory_${safeId}" hidden></div></div><div class="memberActions">${statusButtons}</div></div>`;
+      return `<div class="memberRow"><div><b>${escapeOrderText(m.name||'이름 없음')}</b><div class="smallText">${escapeOrderText(m.email||'')}${m.phone?'<br>연락처 · '+escapeOrderText(m.phone):''}${m.referral_source?'<br>가입경로 · '+escapeOrderText(m.referral_source):''}<br>${status}</div><div class="memberPointsInline"><span>${pointLabel}</span>${grantButton}${historyButton}</div><div class="memberPointHistory" id="memberPointHistory_${safeId}" hidden></div></div><div class="memberActions"><button type="button" class="secondary" onclick="editMemberInfo('${safeId}')">정보 수정</button>${statusButtons}</div></div>`;
     }).join('');
   }catch(e){el.innerHTML='<p class="note">'+escapeOrderText(e.message)+'</p>'}
 }
@@ -2951,6 +2951,42 @@ async function toggleMemberPointHistory(memberId){
   }catch(e){box.innerHTML='<div class="memberPointHistoryTitle">적립금 지급·사용 내역</div><div class="smallText">내역을 불러오지 못했어요: '+escapeOrderText(e.message||e)+'</div>'}
 }
 
+/* 고객정보 수정 (관리자 전용): 이름 · 연락처 · 가입경로 */
+function editMemberInfo(memberId){
+  const m=(window.__memberCtx?.data||[]).find(x=>String(x.id)===String(memberId));
+  if(!m)return alert('회원 정보를 찾지 못했어요. 새로고침 후 다시 시도해주세요.');
+  const existing=document.getElementById('memberEditModal');if(existing)existing.remove();
+  document.body.insertAdjacentHTML('beforeend',`<div class="pointGrantBackdrop" id="memberEditModal"><section class="pointGrantDialog" role="dialog" aria-modal="true" aria-labelledby="memberEditTitle"><h3 id="memberEditTitle">고객정보 수정</h3>
+    <p class="note">로그인 이메일 · ${escapeOrderText(m.email||'-')}<br>이메일(로그인 아이디)은 여기서 바꿀 수 없어요.<br>이미 접수된 주문에 저장된 이름·연락처는 바뀌지 않아요.</p>
+    <label for="memberEditName">이름</label><input id="memberEditName" type="text" maxlength="50" value="${escapeOrderText(m.name||'')}" placeholder="이름">
+    <label for="memberEditPhone">연락처</label><input id="memberEditPhone" type="tel" inputmode="tel" maxlength="20" value="${escapeOrderText(m.phone||'')}" placeholder="예: 010-1234-5678">
+    <label for="memberEditSource">가입경로</label><input id="memberEditSource" type="text" maxlength="100" value="${escapeOrderText(m.referral_source||'')}" placeholder="예: 인스타그램, 지인 추천">
+    <div class="pointGrantActions"><button type="button" class="secondary" id="memberEditCancel">취소</button><button type="button" id="memberEditSave">저장</button></div></section></div>`);
+  const modal=document.getElementById('memberEditModal');
+  modal.addEventListener('click',e=>{if(e.target===modal)modal.remove()});
+  document.getElementById('memberEditCancel').addEventListener('click',()=>modal.remove());
+  document.getElementById('memberEditSave').addEventListener('click',()=>saveMemberInfo(memberId));
+  setTimeout(()=>document.getElementById('memberEditName')?.focus(),0);
+}
+async function saveMemberInfo(memberId){
+  const name=(document.getElementById('memberEditName')?.value||'').trim();
+  const phone=(document.getElementById('memberEditPhone')?.value||'').trim();
+  const source=(document.getElementById('memberEditSource')?.value||'').trim();
+  if(!name){alert('이름을 입력해주세요.');document.getElementById('memberEditName')?.focus();return}
+  if(phone&&!/^[0-9+\-\s()]{8,20}$/.test(phone)){alert('연락처는 숫자와 하이픈(-)만 입력해주세요.\n예: 010-1234-5678');document.getElementById('memberEditPhone')?.focus();return}
+  const m=(window.__memberCtx?.data||[]).find(x=>String(x.id)===String(memberId));
+  if(m&&String(m.name||'')===name&&String(m.phone||'')===phone&&String(m.referral_source||'')===source){document.getElementById('memberEditModal')?.remove();return}
+  const btn=document.getElementById('memberEditSave');if(btn){btn.disabled=true;btn.textContent='저장 중...'}
+  try{
+    await api('/rest/v1/profiles?id=eq.'+encodeURIComponent(String(memberId)),{method:'PATCH',body:JSON.stringify({name,phone:phone||null,referral_source:source||null}),headers:{'Prefer':'return=minimal'}});
+    document.getElementById('memberEditModal')?.remove();
+    alert('고객정보를 수정했어요.');
+    await loadMembers();
+  }catch(e){
+    if(btn){btn.disabled=false;btn.textContent='저장'}
+    alert('고객정보 수정에 실패했어요.\n\n'+(e.message||e)+'\n\n관리자 권한과 profiles 수정 권한을 확인해주세요.');
+  }
+}
 async function setApproval(id,value){try{await api('/rest/v1/profiles?id=eq.'+id,{method:'PATCH',body:JSON.stringify({approved:value}),headers:{'Prefer':'return=minimal'}});loadMembers()}catch(e){alert(e.message)}}
 function escapeOrderText(value){return String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 async function openOrderedProduct(productId,productName){try{const id=String(productId??'').trim();if(id){const product=await getProduct(id);if(product){previewProduct(product.id);return}}const name=String(productName||'').trim();if(!name){alert('이 주문 상품의 상품 정보가 저장되어 있지 않아요.');return}const matches=await api('/rest/v1/products?select=id,name&name=eq.'+encodeURIComponent(name));if(!Array.isArray(matches)||matches.length===0){alert('현재 등록된 상품에서 해당 상품을 찾을 수 없어요. 삭제된 상품일 수 있어요.');return}if(matches.length>1){alert('같은 이름의 상품이 여러 개 있어 자동으로 특정할 수 없어요. 주문에 저장된 상품 ID가 없는 오래된 주문입니다.');return}previewProduct(matches[0].id)}catch(e){alert('상품을 여는 데 실패했어요.\n\n'+(e.message||e))}}
