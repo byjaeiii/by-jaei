@@ -43,6 +43,12 @@
 .spDot{display:inline-block;width:7px;height:7px;margin-left:5px;border-radius:50%;background:#f2893a;vertical-align:middle}
 .spDotLegend{display:inline-block;width:7px;height:7px;margin-right:3px;border-radius:50%;background:#f2893a}
 .spNone{padding:14px 4px;color:var(--muted);font-size:12px}
+.spAdd{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
+.spAddToggle{background:#fff;color:var(--ink);border:1px dashed #c9b8a6;padding:9px 13px;font-size:12px;border-radius:12px}
+.spAddForm{margin-top:8px;padding:10px 12px 12px;border:1px solid var(--line);border-radius:12px;background:#fffdf9}.spAddForm[hidden]{display:none}
+.spAddForm label{display:block;margin:7px 0 3px;font-size:11px}.spAddForm select,.spAddForm input{width:100%;box-sizing:border-box}
+.spAddBtn{width:100%;margin-top:10px;padding:10px 14px;font-size:13px}
+.spAddFromBtn{margin-top:8px;padding:6px 12px;font-size:12px;border-radius:999px}
 </style>
 <style>
 .adminSectionNav{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 14px;padding:4px}
@@ -1820,17 +1826,26 @@ function refreshSelectPicker(selectId,pickerId,emptyText){
   const activeGroup=groups.find(g=>String(g.root.id)===activeRoot)||{items:[]};
   const chipsHtml=activeGroup.items.map(({c,depth})=>{const t=recentIds.get(String(c.id));const fresh=t&&(now-t)<7*86400000?'<i class="spDot" title="최근 7일 안에 등록"></i>':'';return `<button type="button" class="catChip d${Math.min(depth,4)} ${String(c.id)===cur?'on':''}" data-sp-pick="${c.id}">${depth===0?'상위 전체 · ':depth>1?'↳ ':''}${esc(c.name)}${fresh}</button>`}).join('');
   const brandCount=Math.max(0,activeGroup.items.length-1);
+  const parentOpts=categoryTreeRows().map(({c,depth})=>`<option value="${c.id}" ${String(c.id)===activeRoot?'selected':''}>${depth?'↳ ':''}${esc(c.name)}</option>`).join('');
+  const addHtml=`<div class="spAdd"><button type="button" class="spAddToggle" data-sp-addtoggle>＋ 새 카테고리(브랜드) 추가</button><div class="spAddForm" hidden><label>상위 카테고리</label><select class="spAddParent">${parentOpts}</select><label>새 카테고리 이름</label><input type="text" class="spAddName" maxlength="60" placeholder="예: 오뜨베베 (6M-7Y)" autocomplete="off"><button type="button" class="spAddBtn" data-sp-addgo>추가하고 선택하기</button></div></div>`;
   box.innerHTML=`<div class="parentCurrent ${cur?'':'none'}">${cur?`선택됨: <b>${esc(curText)}</b>`:esc(emptyText||'아래에서 카테고리를 선택해주세요')}</div>`
     +`<input type="search" class="spSearch" placeholder="🔍 브랜드·카테고리 검색 (예: 오뜨, 소유)" autocomplete="off">`
     +`<div class="spResults" hidden></div>`
-    +`<div class="spBrowse">${recentHtml}<div class="catRootTabs">${groups.map(g=>`<button type="button" class="catRootTab ${String(g.root.id)===activeRoot?'active':''}" data-sp-root="${g.root.id}">${esc(g.root.name)}</button>`).join('')}</div>${brandCount>5?`<div class="spCount">브랜드 ${brandCount}개 · 가나다순 · <span class="spDotLegend"></span>최근 7일 등록</div>`:''}<div class="catGroup active">${chipsHtml}</div></div>`;
+    +`<div class="spBrowse">${recentHtml}<div class="catRootTabs">${groups.map(g=>`<button type="button" class="catRootTab ${String(g.root.id)===activeRoot?'active':''}" data-sp-root="${g.root.id}">${esc(g.root.name)}</button>`).join('')}</div>${brandCount>5?`<div class="spCount">브랜드 ${brandCount}개 · 가나다순 · <span class="spDotLegend"></span>최근 7일 등록</div>`:''}<div class="catGroup active">${chipsHtml}</div></div>`+addHtml;
   if(!box.dataset.bound){
     box.dataset.bound='1';
     box.addEventListener('click',e=>{
+      const tg=e.target.closest('[data-sp-addtoggle]');
+      if(tg&&box.contains(tg)){const f=box.querySelector('.spAddForm');if(f){f.hidden=!f.hidden;if(!f.hidden){const n=f.querySelector('.spAddName');if(n)n.focus()}}return}
+      const from=e.target.closest('[data-sp-addfrom]');
+      if(from&&box.contains(from)){const f=box.querySelector('.spAddForm');if(f){f.hidden=false;const n=f.querySelector('.spAddName');n.value=from.dataset.spAddfrom||'';n.focus();f.scrollIntoView({block:'nearest',behavior:'smooth'})}return}
+      const go=e.target.closest('[data-sp-addgo]');
+      if(go&&box.contains(go)){const f=box.querySelector('.spAddForm');spCreateCategory(selectId,pickerId,emptyText,f.querySelector('.spAddName').value,f.querySelector('.spAddParent').value,go);return}
       const p=e.target.closest('[data-sp-pick]'),t=e.target.closest('[data-sp-root]');
       if(p&&box.contains(p)){sel.value=String(p.dataset.spPick);sel.dispatchEvent(new Event('change',{bubbles:true}));refreshSelectPicker(selectId,pickerId,emptyText);return}
       if(t&&box.contains(t)){selectPickerRoot[selectId]=String(t.dataset.spRoot);refreshSelectPicker(selectId,pickerId,emptyText)}
     });
+    box.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('spAddName')){e.preventDefault();const g=box.querySelector('[data-sp-addgo]');if(g)g.click()}});
     /* 검색: 모든 상위 카테고리를 한꺼번에 찾아서 보여줘요 */
     box.addEventListener('input',e=>{
       const inp=e.target.closest('.spSearch');if(!inp||!box.contains(inp))return;
@@ -1840,8 +1855,32 @@ function refreshSelectPicker(selectId,pickerId,emptyText){
       const curNow=String(sel.value||'');
       const hits=categoryTreeRows().filter(({c})=>String(c.name||'').replace(/\s+/g,'').toLowerCase().includes(q)).slice(0,60);
       res.hidden=false;browse.hidden=true;
-      res.innerHTML=hits.length?`<div class="catGroup active">${hits.map(({c,depth})=>`<button type="button" class="catChip ${String(c.id)===curNow?'on':''}" data-sp-pick="${c.id}">${esc(c.name)}<small class="spPath">${esc(depth?pathOf(c).split(' › ').slice(0,-1).join(' › '):'상위')}</small></button>`).join('')}</div>`:'<div class="spNone">검색 결과가 없어요.</div>';
+      res.innerHTML=hits.length?`<div class="catGroup active">${hits.map(({c,depth})=>`<button type="button" class="catChip ${String(c.id)===curNow?'on':''}" data-sp-pick="${c.id}">${esc(c.name)}<small class="spPath">${esc(depth?pathOf(c).split(' › ').slice(0,-1).join(' › '):'상위')}</small></button>`).join('')}</div>`:`<div class="spNone">검색 결과가 없어요.<br><button type="button" class="spAddFromBtn" data-sp-addfrom="${esc(inp.value.trim())}">‘${esc(inp.value.trim())}’ 새 카테고리로 만들기</button></div>`;
     });
+  }
+}
+/* 엑셀 등록 화면에서 바로 새 카테고리(브랜드) 만들기 */
+async function spCreateCategory(selectId,pickerId,emptyText,rawName,parentId,btn){
+  const name=String(rawName||'').trim();
+  if(!name)return alert('새 카테고리 이름을 입력해주세요.');
+  const sel=$(selectId);if(!sel)return;
+  const key=v=>String(v||'').replace(/\s+/g,'').toLowerCase();
+  const pid=parentId?String(parentId):'';
+  const dup=categories.find(c=>String(c.parent_id??'')===pid&&key(c.name)===key(name));
+  const choose=id=>{sel.value=String(id);sel.dispatchEvent(new Event('change',{bubbles:true}));refreshSelectPicker(selectId,pickerId,emptyText)};
+  if(dup){choose(dup.id);return alert('같은 이름의 카테고리가 이미 있어서 그 카테고리를 선택했어요.')}
+  if(btn){btn.disabled=true;btn.textContent='만드는 중...'}
+  try{
+    const max=categories.reduce((m,c)=>Math.max(m,Number(c.sort_order)||0),0);
+    const r=await api('/rest/v1/categories',{method:'POST',body:JSON.stringify({name,parent_id:pid||null,sort_order:max+1}),headers:{'Prefer':'return=representation'}});
+    const created=Array.isArray(r)?r[0]:null;
+    if(!created)throw new Error('카테고리를 만들었지만 정보를 받아오지 못했어요. 새로고침 후 확인해주세요.');
+    await loadCategories();
+    choose(created.id);
+    alert('「'+name+'」 카테고리를 만들고 선택했어요.');
+  }catch(e){
+    if(btn){btn.disabled=false;btn.textContent='추가하고 선택하기'}
+    alert('카테고리를 만들지 못했어요.\n\n'+(e.message||e));
   }
 }
 function renderBulkCategoryOptions(){
