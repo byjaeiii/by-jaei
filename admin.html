@@ -34,6 +34,15 @@
 .orderItemLine.isPreShipped .itemMain>div,.orderItemLine.isPreShipped .orderProductLink,.orderItemLine.isPreShipped .orderItemBrand,.orderItemLine.isPreShipped .orderItemMoney{text-decoration:line-through;text-decoration-color:#d6342c;text-decoration-thickness:2px;text-decoration-skip-ink:none}
 .orderItemLine.isPreShipped .itemMain{color:#a39a93}.orderItemLine.isPreShipped .itemMain .orderItemBrand,.orderItemLine.isPreShipped .orderProductLink,.orderItemLine.isPreShipped .orderItemMoney{color:#a39a93}
 .orderItemLine.isPreShipped .itemNo{background:#d6342c!important}
+.spSearch{width:100%;box-sizing:border-box;margin:0 0 10px}
+.spRecent{margin:0 0 10px;padding:9px 10px;border:1px dashed #e6c9a8;border-radius:12px;background:#fff8f0}
+.spRecentTitle{margin:0 0 7px;color:#b45f1f;font-size:11.5px;font-weight:700}
+.spRecentChips{display:flex;flex-wrap:wrap;gap:6px}
+.catChip small{margin-left:6px;color:#d56f27;font-size:10px;font-weight:700}.catChip.on small{color:#ffd9b8}.catChip small.spPath{color:#8b7d71;font-weight:500}.catChip.on small.spPath{color:#ddd}
+.spCount{margin:2px 0 8px;color:var(--muted);font-size:11px}
+.spDot{display:inline-block;width:7px;height:7px;margin-left:5px;border-radius:50%;background:#f2893a;vertical-align:middle}
+.spDotLegend{display:inline-block;width:7px;height:7px;margin-right:3px;border-radius:50%;background:#f2893a}
+.spNone{padding:14px 4px;color:var(--muted);font-size:12px}
 </style>
 <style>
 .adminSectionNav{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 14px;padding:4px}
@@ -1783,19 +1792,55 @@ function refreshSelectPicker(selectId,pickerId,emptyText){
   const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
   const groups=[];
   categoryTreeRows().forEach(r=>{if(r.depth===0)groups.push({root:r.c,items:[r]});else if(groups.length)groups[groups.length-1].items.push(r)});
+  /* 브랜드 카테고리가 들어 있는 상위 카테고리(26WINTER BEBE/KIDS/JUNIOR)는 가나다순으로 정렬 */
+  const collator=new Intl.Collator('ko-KR',{numeric:true,sensitivity:'base'});
+  const sortKey=n=>String(n||'').replace(/\s*[\(\[].*$/,'').replace(/^[^\p{L}\p{N}]+/u,'').trim();
+  const isHangul=t=>/^[\u3131-\uD79D]/.test(t);
+  groups.forEach(g=>{
+    if(!/^26WINTER(BEBE|KIDS|JUNIOR)$/.test(String(g.root.name||'').replace(/\s+/g,'').toUpperCase()))return;
+    const rest=g.items.slice(1);
+    if(rest.length&&rest.every(x=>x.depth===1))rest.sort((x,y)=>{const kx=sortKey(x.c.name),ky=sortKey(y.c.name);return (isHangul(kx)?0:1)-(isHangul(ky)?0:1)||collator.compare(kx,ky)||collator.compare(String(x.c.name),String(y.c.name))});
+    g.items=[g.items[0],...rest];
+  });
   const cur=String(sel.value||'');
   if(cur)selectPickerRoot[selectId]=parentRootOf(cur);
   if(!groups.some(g=>String(g.root.id)===String(selectPickerRoot[selectId])))selectPickerRoot[selectId]=groups[0]?String(groups[0].root.id):'';
   const curCat=categories.find(c=>String(c.id)===cur);
   const curText=cur&&curCat?(typeof categoryLockPath==='function'?categoryLockPath(cur):curCat.name):'';
   const activeRoot=String(selectPickerRoot[selectId]);
-  box.innerHTML=`<div class="parentCurrent ${cur?'':'none'}">${cur?`선택됨: <b>${esc(curText)}</b>`:esc(emptyText||'아래에서 카테고리를 선택해주세요')}</div><div class="catRootTabs">${groups.map(g=>`<button type="button" class="catRootTab ${String(g.root.id)===activeRoot?'active':''}" data-sp-root="${g.root.id}">${esc(g.root.name)}</button>`).join('')}</div><div class="catGroup active">${((groups.find(g=>String(g.root.id)===activeRoot)||{items:[]}).items).map(({c,depth})=>`<button type="button" class="catChip d${Math.min(depth,4)} ${String(c.id)===cur?'on':''}" data-sp-pick="${c.id}">${depth===0?'상위 전체 · ':depth>1?'↳ ':''}${esc(c.name)}</button>`).join('')}</div>`;
+  /* 최근에 상품을 올린 브랜드(카테고리) 최대 8개 */
+  const lastAt=new Map();
+  (window.__allAdminProducts||[]).forEach(p=>{if(p.category_id==null)return;const t=Date.parse(p.created_at||'');if(!Number.isFinite(t))return;const k=String(p.category_id);if(!lastAt.has(k)||t>lastAt.get(k))lastAt.set(k,t)});
+  const now=Date.now();
+  const rel=t=>{const d=Math.floor((now-t)/86400000);return d<=0?'오늘':d===1?'어제':d+'일 전'};
+  const recent=[...lastAt.entries()].map(([id,t])=>({c:categories.find(c=>String(c.id)===id),t})).filter(x=>x.c&&x.c.parent_id!=null).sort((x,y)=>y.t-x.t).slice(0,8);
+  const recentIds=new Map(recent.map(x=>[String(x.c.id),x.t]));
+  const pathOf=c=>typeof categoryLockPath==='function'?categoryLockPath(c.id):c.name;
+  const recentHtml=recent.length?`<div class="spRecent"><div class="spRecentTitle">🆕 최근 올린 브랜드</div><div class="spRecentChips">${recent.map(x=>`<button type="button" class="catChip recent ${String(x.c.id)===cur?'on':''}" data-sp-pick="${x.c.id}" title="${esc(pathOf(x.c))}">${esc(x.c.name)}<small>${rel(x.t)}</small></button>`).join('')}</div></div>`:'';
+  const activeGroup=groups.find(g=>String(g.root.id)===activeRoot)||{items:[]};
+  const chipsHtml=activeGroup.items.map(({c,depth})=>{const t=recentIds.get(String(c.id));const fresh=t&&(now-t)<7*86400000?'<i class="spDot" title="최근 7일 안에 등록"></i>':'';return `<button type="button" class="catChip d${Math.min(depth,4)} ${String(c.id)===cur?'on':''}" data-sp-pick="${c.id}">${depth===0?'상위 전체 · ':depth>1?'↳ ':''}${esc(c.name)}${fresh}</button>`}).join('');
+  const brandCount=Math.max(0,activeGroup.items.length-1);
+  box.innerHTML=`<div class="parentCurrent ${cur?'':'none'}">${cur?`선택됨: <b>${esc(curText)}</b>`:esc(emptyText||'아래에서 카테고리를 선택해주세요')}</div>`
+    +`<input type="search" class="spSearch" placeholder="🔍 브랜드·카테고리 검색 (예: 오뜨, 소유)" autocomplete="off">`
+    +`<div class="spResults" hidden></div>`
+    +`<div class="spBrowse">${recentHtml}<div class="catRootTabs">${groups.map(g=>`<button type="button" class="catRootTab ${String(g.root.id)===activeRoot?'active':''}" data-sp-root="${g.root.id}">${esc(g.root.name)}</button>`).join('')}</div>${brandCount>5?`<div class="spCount">브랜드 ${brandCount}개 · 가나다순 · <span class="spDotLegend"></span>최근 7일 등록</div>`:''}<div class="catGroup active">${chipsHtml}</div></div>`;
   if(!box.dataset.bound){
     box.dataset.bound='1';
     box.addEventListener('click',e=>{
       const p=e.target.closest('[data-sp-pick]'),t=e.target.closest('[data-sp-root]');
       if(p&&box.contains(p)){sel.value=String(p.dataset.spPick);sel.dispatchEvent(new Event('change',{bubbles:true}));refreshSelectPicker(selectId,pickerId,emptyText);return}
       if(t&&box.contains(t)){selectPickerRoot[selectId]=String(t.dataset.spRoot);refreshSelectPicker(selectId,pickerId,emptyText)}
+    });
+    /* 검색: 모든 상위 카테고리를 한꺼번에 찾아서 보여줘요 */
+    box.addEventListener('input',e=>{
+      const inp=e.target.closest('.spSearch');if(!inp||!box.contains(inp))return;
+      const q=inp.value.replace(/\s+/g,'').toLowerCase();
+      const res=box.querySelector('.spResults'),browse=box.querySelector('.spBrowse');if(!res||!browse)return;
+      if(!q){res.hidden=true;res.innerHTML='';browse.hidden=false;return}
+      const curNow=String(sel.value||'');
+      const hits=categoryTreeRows().filter(({c})=>String(c.name||'').replace(/\s+/g,'').toLowerCase().includes(q)).slice(0,60);
+      res.hidden=false;browse.hidden=true;
+      res.innerHTML=hits.length?`<div class="catGroup active">${hits.map(({c,depth})=>`<button type="button" class="catChip ${String(c.id)===curNow?'on':''}" data-sp-pick="${c.id}">${esc(c.name)}<small class="spPath">${esc(depth?pathOf(c).split(' › ').slice(0,-1).join(' › '):'상위')}</small></button>`).join('')}</div>`:'<div class="spNone">검색 결과가 없어요.</div>';
     });
   }
 }
@@ -2607,6 +2652,7 @@ async function loadProducts(){
     renderAdminFilters(data);
     try{renderAdminTypeBar(data)}catch(_){}
     window.__allAdminProducts=data;
+    try{refreshSelectPicker('zipCategory','zipCategoryPicker','기본 카테고리를 선택해주세요')}catch(_){}
     try{updateAccBackfillBtn()}catch(_){}
     renderAdminProductList();
     try{renderUntyped()}catch(_){}
