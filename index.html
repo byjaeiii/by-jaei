@@ -151,6 +151,12 @@ header{position:sticky;top:0;z-index:10;background:#f7f3edf5;border-bottom:1px s
 @keyframes hxFall{0%{top:-24px;transform:translateX(0) rotate(0)}50%{transform:translateX(14px) rotate(180deg)}100%{top:100%;transform:translateX(-6px) rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.hxw,.hxt,.hxs{animation:none!important}.hxs{top:auto}.hxSnow{display:none}}
 body.homeView .sortBar{display:none!important}
+.orderNotice .onUrgent{margin:2px 6px 12px;font-size:clamp(14px,4vw,16.5px);font-weight:800;line-height:1.7;color:#9b6f55;letter-spacing:-.01em;text-wrap:balance}
+.orderNotice .onAgree{display:flex;align-items:flex-start;gap:9px;margin:16px 0 0;padding:12px 12px;border:1.5px solid #c9a98a;border-radius:12px;background:#fffdf9;text-align:left;cursor:pointer;font-size:clamp(12px,3.4vw,13.5px);line-height:1.6;font-weight:700;color:var(--ink)}
+.orderNotice .onAgree.on{border-color:#6f9a5c;background:#f4f9f0}
+.orderNotice .onAgree input{flex:0 0 auto;width:20px;height:20px;margin:1px 0 0;accent-color:#6f9a5c;cursor:pointer}
+.onAgreeHint{margin:8px 2px 0;text-align:center;font-size:12px;color:#a0553d}.onAgreeHint[hidden]{display:none}
+.sortTitle{margin-right:auto;min-width:0;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:700;color:var(--ink)}.sortTitle[hidden]{display:none}
 </style><style>
 .combineShipRow{display:flex;align-items:center;gap:10px;margin:14px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fffdf9;cursor:pointer;font-size:14px;font-weight:700}
 .combineShipRow input{width:22px!important;height:22px!important;padding:0!important;margin:0!important;flex:0 0 22px;accent-color:#594537}
@@ -233,7 +239,7 @@ body.guestMode .sortBar{display:none!important}
 </style>
 </head>
 <body class="guestMode"><div class="app"><header><div class="head"><div class="logo" role="button" tabindex="0" onclick="goHome()" onkeydown="if(event.key==='Enter'||event.key===' ')goHome()">BY JAEI</div><div><button class="loginLink" onclick="openLogin()">LOGIN</button><button class="icon" onclick="openCart()">🛒</button></div></div></header>
-<section class="notice"><b>NOTICE</b><p><strong>주문 전, 공지사항을 필히 확인후<br>주문 부탁드려요!</strong><br><br>원하시는 상품을 장바구니에 담아 주문서를<br>제출해 주세요. 🤍<br>주문서 제출 후 <strong>1:1 채팅으로 성함과 연락처를<br>남겨주시면</strong> 확인 후 입금 안내를 도와드릴게요.</p></section><nav class="cats" id="cats"></nav><div id="brandCats" class="brandCats" hidden></div><div id="typeCats" class="typeCats" hidden></div><div class="search"><input id="search" placeholder="상품명을 검색해보세요" enterkeyhint="search" autocomplete="off" oninput="onSearchInput()" onkeydown="onSearchKey(event)"><button type="button" id="searchClear" class="searchClear" aria-label="검색어 지우기" onclick="clearSearch()" hidden>✕</button></div><nav id="quickLinks" class="quickLinks" aria-label="빠른 상품 보기"><button type="button" data-view="all">전체 상품</button><button type="button" data-view="new">신상품</button><button type="button" data-view="favorites">찜한 상품</button><button type="button" data-view="favbrands">찜한 브랜드</button><button type="button" data-view="recent">최근 본 상품</button></nav><div id="favBrandPanel" class="favBrandPanel" hidden></div><div class="sortBar" id="sortBar"><button type="button" id="brandFavBtn" class="brandFavBtn" hidden onclick="toggleCurrentBrandFav()">♡ 브랜드 찜하기</button><select id="sortSelect" aria-label="상품 정렬" onchange="setSort(this.value)"><option value="default">추천순(최신)</option><option value="low">낮은가격순</option><option value="high">높은가격순</option></select></div><section id="homeHero" class="homeHero" hidden><svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<section class="notice"><b>NOTICE</b><p><strong>주문 전, 공지사항을 필히 확인후<br>주문 부탁드려요!</strong><br><br>원하시는 상품을 장바구니에 담아 주문서를<br>제출해 주세요. 🤍<br>주문서 제출 후 <strong>1:1 채팅으로 성함과 연락처를<br>남겨주시면</strong> 확인 후 입금 안내를 도와드릴게요.</p></section><nav class="cats" id="cats"></nav><div id="brandCats" class="brandCats" hidden></div><div id="typeCats" class="typeCats" hidden></div><div class="search"><input id="search" placeholder="상품명을 검색해보세요" enterkeyhint="search" autocomplete="off" oninput="onSearchInput()" onkeydown="onSearchKey(event)"><button type="button" id="searchClear" class="searchClear" aria-label="검색어 지우기" onclick="clearSearch()" hidden>✕</button></div><nav id="quickLinks" class="quickLinks" aria-label="빠른 상품 보기"><button type="button" data-view="all">전체 상품</button><button type="button" data-view="new">신상품</button><button type="button" data-view="favorites">찜한 상품</button><button type="button" data-view="favbrands">찜한 브랜드</button><button type="button" data-view="recent">최근 본 상품</button></nav><div id="favBrandPanel" class="favBrandPanel" hidden></div><div class="sortBar" id="sortBar"><span id="sortTitle" class="sortTitle" hidden></span><button type="button" id="brandFavBtn" class="brandFavBtn" hidden onclick="toggleCurrentBrandFav()">♡ 브랜드 찜하기</button><select id="sortSelect" aria-label="상품 정렬" onchange="setSort(this.value)"><option value="default">추천순(최신)</option><option value="low">낮은가격순</option><option value="high">높은가격순</option></select></div><section id="homeHero" class="homeHero" hidden><svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
 <symbol id="hx-star" viewBox="0 0 100 100"><polygon points="50.0,12.2 61.2,37.5 90.7,39.8 66.4,58.3 74.7,87.0 50.0,70.8 25.0,87.4 32.0,58.8 11.3,40.4 40.3,39.7" fill="#d3232b" stroke="#111" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 <symbol id="hx-holly" viewBox="0 0 120 100"><path d="M58 64C42 44 20 52 6 68C24 62 36 70 44 82C50 74 56 70 58 64Z" fill="#4f7a4a" stroke="#111" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M62 64C78 44 100 52 114 68C96 62 84 70 76 82C70 74 64 70 62 64Z" fill="#4f7a4a" stroke="#111" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M60 58C44 40 50 16 62 6C72 20 84 28 78 42C74 50 68 55 60 58Z" fill="#4f7a4a" stroke="#111" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="47" cy="64" r="11" fill="#d3232b" stroke="#111" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="70" cy="64" r="11" fill="#d3232b" stroke="#111" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="58" cy="80" r="11" fill="#d3232b" stroke="#111" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 <symbol id="hx-cane" viewBox="0 0 100 100"><path d="M64 94V40C64 20 54 11 41 11C27 11 19 21 19 33" fill="none" stroke="#111" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/><path d="M64 94V40C64 20 54 11 41 11C27 11 19 21 19 33" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M64 90V40C64 20 54 11 41 11C27 11 19 21 19 31" fill="none" stroke="#d3232b" stroke-width="10" stroke-dasharray="7 9" stroke-dashoffset="2"/></symbol>
@@ -409,6 +415,18 @@ function currentBrandInfo(){
   const parent=siteCategories.find(c=>String(c.id)===String(sel.parent_id));
   if(!parent||!/^26WINTER(BEBE|KIDS|JUNIOR)$/.test(String(parent.name||'').replace(/\s+/g,'').toUpperCase()))return null;
   return dominantBrandOf(vis.filter(p=>p.category_id!=null&&String(p.category_id)===String(sel.id)));
+}
+function updateSortTitle(){
+  const el=document.getElementById('sortTitle');if(!el)return;
+  let t='';
+  if(quickView==='all'){
+    if(category==='BRAND'&&brandFilter!=='ALL'){const info=currentBrandInfo();t=info?info.l:''}
+    else if(category!=='ALL'&&category!=='BRAND'){
+      const sel=categoryId?siteCategories.find(c=>String(c.id)===String(categoryId)):siteCategories.find(c=>String(c.name)===String(category));
+      if(sel&&sel.parent_id!=null)t=String(sel.name||'');
+    }
+  }
+  el.textContent=t;el.hidden=!t;
 }
 function updateBrandFavBtn(){
   const b=document.getElementById('brandFavBtn');if(!b)return;
@@ -734,15 +752,28 @@ function cats(){
   brandEl.hidden=false;
   brandEl.innerHTML=[{key:'ALL',label:'ALL'},...brands].map(x=>`<button type="button" class="${brandFilter===x.key?'active':''}" data-brand="${x.key.replaceAll('"','&quot;')}">${x.label}${x.key!=='ALL'&&newBrandKeys.has(x.key)?newTag:''}</button>`).join('');
 }
+/* 브랜드(하위 카테고리)를 누르면 상품이 있는 곳까지 저절로 내려가요 */
+function scrollToProducts(){
+  requestAnimationFrame(()=>{
+    const t=document.getElementById('sortBar');
+    if(!t||getComputedStyle(t).display==='none')return;
+    const h=document.querySelector('header');
+    const off=(h?h.getBoundingClientRect().height:0)+10;
+    window.scrollTo({top:Math.max(0,t.getBoundingClientRect().top+window.scrollY-off),behavior:'smooth'});
+  });
+}
 document.getElementById('cats').addEventListener('click',e=>{
   const b=e.target.closest('button[data-category]');
   if(!b) return;
+  const isBrandChip=!!b.closest('.catSubRow');
   setCategory(b.dataset.category,b.dataset.categoryId||null);
+  if(isBrandChip)scrollToProducts();
 });
 document.getElementById('brandCats').addEventListener('click',e=>{
   const b=e.target.closest('button[data-brand]');
   if(!b) return;
   setBrandFilter(b.dataset.brand);
+  if(b.dataset.brand!=='ALL')scrollToProducts();
 });
 document.getElementById('typeCats').addEventListener('click',e=>{
   const t=e.target.closest('button[data-type]');if(t){setTypeFilter(t.dataset.type);return}
@@ -754,7 +785,7 @@ function render(){
   if(accountLink)accountLink.textContent=user?'MYPAGE':'LOGIN';
   document.body.classList.toggle('guestMode',!user);
   if(!user){setHomeHero(true);renderGuestGate();return}
-  cats();renderQuickLinks();renderFavBrandPanel();updateBrandFavBtn();
+  cats();renderQuickLinks();renderFavBrandPanel();updateBrandFavBtn();updateSortTitle();
   /* 메인 화면: 카테고리·종류·브랜드·빠른보기·검색을 아직 고르지 않았으면 이미지만 보여주고, 고르면 상품을 보여줘요 */
   const isHome=category==='ALL'&&!categoryId&&typeFilter==='ALL'&&subTypeFilter==='ALL'&&brandFilter==='ALL'&&quickView==='all'&&!String(document.getElementById('search').value||'').trim();
   document.body.classList.toggle('homeView',isHome);
@@ -938,7 +969,7 @@ function unavailableCartRow(x,i,p){
   const color=String(x.color||'').replace(/\s*\(\+\s*[\d,]+원\)\s*$/,''),size=String(x.size||'').replace(/\s*\(\+\s*[\d,]+원\)\s*$/,'');
   return `<div class="cartItem soldOutItem"><div style="display:flex;align-items:flex-start;gap:9px"><input class="cartCheck" type="checkbox" data-index="${i}" ${cartSelectedKeys.has(x.key)?'checked':''} onchange="updateCartSelection()" style="width:auto;margin-top:4px"><div class="thumb">${p?img(p):''}</div></div><div class="cartText"><b>${safeText(x.name)}</b><div class="small" style="margin-top:5px">${safeText(color)} / ${safeText(size)}</div><div class="soldOutBadge">${gone?'판매 종료된 상품':'품절'} · 주문 불가 (주문서에서 제외돼요)</div></div><div class="cartPriceBlock"><div class="cartLineTotal">-</div></div></div>`;
 }
-const ORDER_NOTICE_HTML=`<section class="orderNotice"><h3 class="onTitle">주문 전 <em>필독 안내</em></h3><div class="onBar"></div><p class="onLead">남대문 아동복은 특성상 <br>빠른 배송과 정확한 일정 안내가 어렵습니다</p><p class="onBody">시즌마다 수천 가지 상품을 운영하고 있고 <br>컬러와 사이즈가 매우 다양합니다. <br>보유 재고가 소진되면 리오더(재생산)가 들어가는 구조라 <br>원단 수급에 따라 입고까지 시간이 걸릴 수 있어요.</p><p class="onBody"><span class="onPink">일정이 급하시다면 가까운 오프라인 매장을 이용해 주세요.</span> <br>기다려 주시는 고객님께 실망을 드리고 싶지 않아 <br>미리 안내드립니다.</p><div class="onCard"><div class="onCardLabel">평균 배송기간</div><div class="onCardBig">기본 4주 전후</div><div class="onCardSub">원단 지연 · 리오더 상품은 5~6주 전후</div><div class="onCardLine"></div><div class="onCardNote">인기 옵션이나 원단 사정에 따라 <br>시즌별로 더 늦어질 수 있습니다.</div></div><p class="onFoot">상품별 리오더는 개별 안내가 어렵고 입고일 변동이 잦아 <br>정확한 배송일 확인은 어려운 점 너그러이 양해 부탁드립니다.</p></section>`;
+const ORDER_NOTICE_HTML=`<section class="orderNotice"><h3 class="onTitle">주문 전 <em>필독 안내</em></h3><div class="onBar"></div><p class="onLead">남대문 아동복은 특성상 <br>빠른 배송과 정확한 일정 안내가 어렵습니다</p><p class="onBody">시즌마다 수천 가지 상품을 운영하고 있고 <br>컬러와 사이즈가 매우 다양합니다. <br>보유 재고가 소진되면 리오더(재생산)가 들어가는 구조라 <br>원단 수급에 따라 입고까지 시간이 걸릴 수 있어요.</p><p class="onUrgent">★ 일정이 급하시다면 가까운 오프라인 매장이나 바로배송 쇼핑몰 사이트 등을 이용해 주세요. ★</p><p class="onBody">기다려 주시는 고객님께 실망을 드리고 싶지 않아 <br>미리 안내드립니다.</p><div class="onCard"><div class="onCardLabel">평균 배송기간</div><div class="onCardBig">기본 4-5주 전후</div><div class="onCardSub">원단지연 · 리오더 상품은 6-8주 전후</div><div class="onCardLine"></div><div class="onCardNote">인기 옵션이나 원단 사정에 따라 <br>시즌별로 더 늦어질 수 있습니다.</div></div><p class="onFoot">상품별 리오더는 개별 안내가 어렵고 입고일 변동이 잦아 <br>정확한 배송일 확인은 어려운 점 너그러이 양해 부탁드립니다.</p><label class="onAgree" for="orderNoticeAgree"><input type="checkbox" id="orderNoticeAgree" onchange="updateOrderSubmitState()"><span>필독안내 공지사항을 확인하였으며, 지연배송 등 불만제기 없이 구매하는 것에 동의합니다.</span></label></section>`;
 function openCart(){
   if(!user){openLogin();return}
   checkoutDraft=null;checkoutSelectedKeys=null;closeAll();cartViewMode='cart';
@@ -1146,8 +1177,9 @@ function openOrder(itemsOverride=null){
   const discount=Math.max(0,normalTotal-total);
   const bd=shippingBreakdown(itemsToOrder,false);
   const rows=itemsToOrder.map(x=>{const p=products.find(p=>String(p.id)===String(x.id));if(!p)return '';const line=(getPrice(p)+Number(x.add||0))*x.qty;return `<div class="orderMini"><img src="${p.images?.[0]||''}" alt="${p.name}"><div class="orderMiniText"><div class="orderMiniName">${p.name}</div><div class="orderMiniOption">${x.color} / ${x.size} · ${x.qty}개</div></div><div class="orderMiniPrice">${won(line)}</div></div>`}).join('');
-  el.innerHTML=`<div class="inner"><div class="topbar"><button class="back" onclick="openCart()">← 장바구니</button><b>주문서</b><span></span></div><div class="orderSummary">${excludedCount?`<div class="soldOutNotice">품절·판매 종료된 상품 ${excludedCount}개는 제외하고 주문서를 작성해요.</div>`:''}${checkoutDraft?`<div style="padding:0 0 9px;color:#9b6f55;font-weight:600">${checkoutSelectedKeys?'선택 주문 상품 (나머지 상품은 장바구니에 그대로 남아요)':'바로 구매 상품'}</div>`:''}${rows}<div style="padding-top:8px;font-size:13px;line-height:1.8"><div style="display:flex;justify-content:space-between"><span>정상가</span><b>${won(normalTotal)}</b></div>${member&&discount>0?`<div style="display:flex;justify-content:space-between;color:#9b6f55"><span>회원특별할인</span><b>- ${won(discount)}</b></div>`:''}<div style="display:flex;justify-content:space-between;border-top:1px solid var(--line);margin-top:8px;padding-top:8px;font-size:14px"><span>상품금액</span><b>${won(total)}</b></div><div style="display:flex;justify-content:space-between"><span>배송비</span><b id="orderShipFee">${won(bd.fee)}</b></div><div id="orderShipNote">${shipNoteHtml(bd)}</div><div style="display:flex;justify-content:space-between;border-top:1px solid var(--line);margin-top:8px;padding-top:8px;font-size:15px;font-weight:700"><span id="orderGrandLabel">배송비 포함 총액</span><b id="orderGrandTotal">${won(total+bd.fee)}</b></div></div></div><div class="orderForm"><label>성함</label><input id="orderName" placeholder="성함을 입력해주세요"><label>연락처</label><input id="orderPhone" placeholder="연락처를 입력해주세요"><label>배송지 <span style="font-size:11px;color:var(--muted);font-weight:400">(주소를 정확히 입력해주세요.)</span></label><input id="orderAddress" placeholder="배송지를 직접 입력해주세요"><label class="saveShipRow" for="saveShipping"><input type="checkbox" id="saveShipping"><span>이 배송지 저장하기 <small>(다음 주문부터 자동으로 입력돼요)</small></span></label><div class="savedShipNote" id="savedShipNote" hidden></div><label class="combineShipRow" for="combineShipping"><input type="checkbox" id="combineShipping" disabled onchange="updateOrderTotals()"><span>합배요청</span></label><div class="combineShipNote" id="combineShipNote2" style="font-weight:700;color:var(--ink)">진행 중인 기존 주문을 확인하는 중이에요...</div><div class="combineShipNote">※ 합배요청 시 배송기간이 늘어날 수 있다는 점 참고해주세요.</div><div class="checkoutPoints"><div class="checkoutPointsHead"><span>보유 적립금</span><b id="checkoutPointsBalance">조회 중...</b></div><div class="checkoutPointsInputRow"><div><label for="pointsToUse">사용할 적립금 (1원 = 1P)</label><input id="pointsToUse" type="number" min="0" step="1" inputmode="numeric" value="0" disabled oninput="updateCheckoutPointsPreview()" onblur="normalizeCheckoutPointsInput()"></div><button type="button" onclick="useAllLoyaltyPoints()" id="useAllPointsButton" disabled>모두 사용</button></div><div id="checkoutPointsHint" class="checkoutPointsHint">적립금 잔액을 불러오고 있어요.</div><div class="checkoutPointsTotal"><span>적립금 적용 후 입금 예정액<br><small id="checkoutShipLabel" style="font-weight:400;color:var(--muted)">배송비 ${won(bd.fee)} 포함</small></span><b id="checkoutPointsFinalTotal">${won(total+bd.fee)}</b></div></div>${ORDER_NOTICE_HTML}<button class="primary" style="padding:13px;border:0;border-radius:11px;background:var(--ink);color:white;cursor:pointer" onclick="submitOrder()">주문서 제출하기</button></div></div>`;
+  el.innerHTML=`<div class="inner"><div class="topbar"><button class="back" onclick="openCart()">← 장바구니</button><b>주문서</b><span></span></div><div class="orderSummary">${excludedCount?`<div class="soldOutNotice">품절·판매 종료된 상품 ${excludedCount}개는 제외하고 주문서를 작성해요.</div>`:''}${checkoutDraft?`<div style="padding:0 0 9px;color:#9b6f55;font-weight:600">${checkoutSelectedKeys?'선택 주문 상품 (나머지 상품은 장바구니에 그대로 남아요)':'바로 구매 상품'}</div>`:''}${rows}<div style="padding-top:8px;font-size:13px;line-height:1.8"><div style="display:flex;justify-content:space-between"><span>정상가</span><b>${won(normalTotal)}</b></div>${member&&discount>0?`<div style="display:flex;justify-content:space-between;color:#9b6f55"><span>회원특별할인</span><b>- ${won(discount)}</b></div>`:''}<div style="display:flex;justify-content:space-between;border-top:1px solid var(--line);margin-top:8px;padding-top:8px;font-size:14px"><span>상품금액</span><b>${won(total)}</b></div><div style="display:flex;justify-content:space-between"><span>배송비</span><b id="orderShipFee">${won(bd.fee)}</b></div><div id="orderShipNote">${shipNoteHtml(bd)}</div><div style="display:flex;justify-content:space-between;border-top:1px solid var(--line);margin-top:8px;padding-top:8px;font-size:15px;font-weight:700"><span id="orderGrandLabel">배송비 포함 총액</span><b id="orderGrandTotal">${won(total+bd.fee)}</b></div></div></div><div class="orderForm"><label>성함</label><input id="orderName" placeholder="성함을 입력해주세요"><label>연락처</label><input id="orderPhone" placeholder="연락처를 입력해주세요"><label>배송지 <span style="font-size:11px;color:var(--muted);font-weight:400">(주소를 정확히 입력해주세요.)</span></label><input id="orderAddress" placeholder="배송지를 직접 입력해주세요"><label class="saveShipRow" for="saveShipping"><input type="checkbox" id="saveShipping"><span>이 배송지 저장하기 <small>(다음 주문부터 자동으로 입력돼요)</small></span></label><div class="savedShipNote" id="savedShipNote" hidden></div><label class="combineShipRow" for="combineShipping"><input type="checkbox" id="combineShipping" disabled onchange="updateOrderTotals()"><span>합배요청</span></label><div class="combineShipNote" id="combineShipNote2" style="font-weight:700;color:var(--ink)">진행 중인 기존 주문을 확인하는 중이에요...</div><div class="combineShipNote">※ 합배요청 시 배송기간이 늘어날 수 있다는 점 참고해주세요.</div><div class="checkoutPoints"><div class="checkoutPointsHead"><span>보유 적립금</span><b id="checkoutPointsBalance">조회 중...</b></div><div class="checkoutPointsInputRow"><div><label for="pointsToUse">사용할 적립금 (1원 = 1P)</label><input id="pointsToUse" type="number" min="0" step="1" inputmode="numeric" value="0" disabled oninput="updateCheckoutPointsPreview()" onblur="normalizeCheckoutPointsInput()"></div><button type="button" onclick="useAllLoyaltyPoints()" id="useAllPointsButton" disabled>모두 사용</button></div><div id="checkoutPointsHint" class="checkoutPointsHint">적립금 잔액을 불러오고 있어요.</div><div class="checkoutPointsTotal"><span>적립금 적용 후 입금 예정액<br><small id="checkoutShipLabel" style="font-weight:400;color:var(--muted)">배송비 ${won(bd.fee)} 포함</small></span><b id="checkoutPointsFinalTotal">${won(total+bd.fee)}</b></div></div>${ORDER_NOTICE_HTML}<button class="primary" id="orderSubmitBtn" disabled style="padding:13px;border:0;border-radius:11px;background:var(--ink);color:white;cursor:pointer" onclick="submitOrder()">주문서 제출하기</button><div class="onAgreeHint" id="orderAgreeHint">위 안내를 확인하고 동의에 체크하면 제출할 수 있어요.</div></div></div>`;
   orderProductTotal=total;orderShipBd=bd;
+  updateOrderSubmitState();
   initCombineOption();
   loadCheckoutPointBalance(total);
   prefillOrderForm();
@@ -1190,7 +1222,18 @@ function updateCheckoutPointsPreview(){
 function normalizeCheckoutPointsInput(){const input=document.getElementById('pointsToUse');if(!input||input.disabled)return;const max=Math.min(loyaltyPointsBalance,checkoutProductTotal);input.value=String(Math.max(0,Math.min(max,Math.floor(Number(input.value)||0))));updateCheckoutPointsPreview()}
 function useAllLoyaltyPoints(){const input=document.getElementById('pointsToUse');if(!input||input.disabled)return;input.value=String(Math.min(loyaltyPointsBalance,checkoutProductTotal));updateCheckoutPointsPreview()}
 
+function updateOrderSubmitState(){
+  const ok=!!document.getElementById('orderNoticeAgree')?.checked;
+  const btn=document.getElementById('orderSubmitBtn');
+  if(btn){btn.disabled=!ok;btn.style.opacity=ok?'1':'.4';btn.style.cursor=ok?'pointer':'not-allowed'}
+  const hint=document.getElementById('orderAgreeHint');if(hint)hint.hidden=ok;
+  const row=document.querySelector('.onAgree');if(row)row.classList.toggle('on',ok);
+}
 async function submitOrder(){
+  if(!document.getElementById('orderNoticeAgree')?.checked){
+    const row=document.querySelector('.onAgree');if(row)row.scrollIntoView({block:'center',behavior:'smooth'});
+    return alert('필독 안내를 확인하고 동의에 체크해야 주문서를 제출할 수 있어요.');
+  }
   const {data:{user:authenticatedUser},error:authError}=await sb.auth.getUser();
   if(authError||!authenticatedUser){alert('주문하시려면 먼저 로그인해주세요.');closeAll();openLogin();return}
   user=authenticatedUser;
