@@ -3399,7 +3399,14 @@ async function submitOrderCancel(id,refundAmount){
     alert('주문 취소에 실패했어요.\n\n'+(e.message||e));
   }
 }
-async function updateOrderStatus(id,statusValue){try{await api('/rest/v1/orders?id=eq.'+id,{method:'PATCH',body:JSON.stringify({status:statusValue}),headers:{'Prefer':'return=minimal'}});loadOrders()}catch(e){const m=String(e.message||e);alert(/check constraint|violates/i.test(m)?'주문 상태를 저장하지 못했어요.\n\nSupabase 주문 테이블의 상태 허용 값에 "'+statusValue+'"이(가) 없는 것 같아요. BYJAEI_order_status_update.sql을 SQL Editor에서 실행한 뒤 다시 시도해주세요.\n\n'+m:m);loadOrders()}}
+async function updateOrderStatus(id,statusValue){try{
+    /* 배송완료로 바꾸면 합배제외도 자동으로 체크돼요. (이후 합배제외 체크는 직접 풀 수 있어요) */
+    const patch=async body=>api('/rest/v1/orders?id=eq.'+id,{method:'PATCH',body:JSON.stringify(body),headers:{'Prefer':'return=minimal'}});
+    if(statusValue==='배송완료'){
+      try{await patch({status:statusValue,combine_excluded:true})}
+      catch(e1){if(/combine_excluded|column/i.test(String(e1.message||e1)))await patch({status:statusValue});else throw e1}   /* 합배제외 칸(SQL)이 아직 없어도 상태 변경은 되도록 */
+    }else{await patch({status:statusValue})}
+    loadOrders()}catch(e){const m=String(e.message||e);alert(/check constraint|violates/i.test(m)?'주문 상태를 저장하지 못했어요.\n\nSupabase 주문 테이블의 상태 허용 값에 "'+statusValue+'"이(가) 없는 것 같아요. BYJAEI_order_status_update.sql을 SQL Editor에서 실행한 뒤 다시 시도해주세요.\n\n'+m:m);loadOrders()}}
 async function deleteOrder(id){if(!confirm('이 주문을 삭제할까요?\n\n삭제하면 주문관리에서 다시 복구할 수 없어요.'))return;try{const deleted=await api('/rest/v1/orders?id=eq.'+encodeURIComponent(id),{method:'DELETE',headers:{'Prefer':'return=representation'}});if(Array.isArray(deleted)&&deleted.length>0){alert('주문을 삭제했어요.');await loadOrders();return}const remaining=await api('/rest/v1/orders?select=id&id=eq.'+encodeURIComponent(id));if(Array.isArray(remaining)&&remaining.some(row=>String(row.id)===String(id))){const e=new Error('주문이 남아 있어요. 관리자 계정의 orders DELETE 권한 또는 RLS 정책이 없거나 관리자 정책에서 이 계정을 허용하지 않고 있어요. 함께 제공된 BYJAEI_orders_delete_policy.sql 내용을 Supabase SQL Editor에서 실행해주세요.');e.code='RLS_NO_ROWS';throw e}alert('주문 삭제를 확인했어요.');await loadOrders()}catch(e){let message=e.message||String(e);if(e.code==='42501'||e.status===401||e.status===403||/row-level security|permission denied/i.test(message)){message='Supabase에서 주문 삭제 권한이 차단됐어요. 관리자용 DELETE 권한과 RLS 정책이 필요합니다. 함께 제공된 BYJAEI_orders_delete_policy.sql을 Supabase SQL Editor에서 실행한 뒤 다시 시도해주세요.\n\n세부 오류: '+message}else if(e.code==='23503'){message='다른 테이블이 이 주문을 참조하고 있어 삭제할 수 없어요. 연결된 주문 상세 테이블/외래 키 설정을 확인해야 합니다.\n\n세부 오류: '+message}else if(e.code==='RLS_NO_ROWS'){message=e.message}alert('주문 삭제 실패\n\n'+message)}}
 async function withdrawMember(id){if(!confirm('이 회원을 탈퇴 처리할까요?\n\n탈퇴 처리하면 해당 계정이 완전히 삭제되어 같은 이메일로 다시 가입할 수 있어요.'))return;try{await api('/rest/v1/rpc/admin_delete_user',{method:'POST',body:JSON.stringify({target_user_id:id}),headers:{'Prefer':'return=minimal'}});alert('탈퇴 처리했어요.\n\n이제 같은 이메일로 다시 가입할 수 있어요.');loadMembers()}catch(e){alert('탈퇴 처리 실패\n\n'+e.message)}}
 </script>
