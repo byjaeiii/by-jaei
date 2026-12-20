@@ -159,6 +159,8 @@ body.homeView .sortBar{display:none!important}
 .sortTitle{margin-right:auto;min-width:0;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:700;color:var(--ink)}.sortTitle[hidden]{display:none}
 .orderNotice .onWarn{margin:0 0 14px;font-size:clamp(12.5px,3.6vw,14.5px);font-weight:800;line-height:1.7;color:var(--ink)}
 .orderNotice .onCardSub.onRed{color:#d6342c;font-size:clamp(12px,3.6vw,14.5px);font-weight:800}
+.combineTargetWrap{margin:6px 0 4px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fffdf9}.combineTargetWrap[hidden]{display:none}
+.combineTargetWrap label{display:block;margin:0 0 5px;font-size:12px;font-weight:700}.combineTargetWrap select{width:100%;box-sizing:border-box}.combineTargetWrap .small{margin-top:6px;color:var(--muted);font-size:11.5px;line-height:1.55}
 </style><style>
 .combineShipRow{display:flex;align-items:center;gap:10px;margin:14px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fffdf9;cursor:pointer;font-size:14px;font-weight:700}
 .combineShipRow input{width:22px!important;height:22px!important;padding:0!important;margin:0!important;flex:0 0 22px;accent-color:#594537}
@@ -1083,13 +1085,38 @@ function shipNoteHtml(bd){
   return `<div class="shipSepNote">빠른배송 상품은 브랜드별로 배송비가 붙어요.<br><b>${bd.groups.map(g=>safeText(g.fast?g.label:'일반 상품')+' '+won(g.fee)).join(' + ')}</b><br><span>같은 브랜드 빠른배송 상품은 몇 개를 주문해도 배송비는 한 번만 붙어요.</span></div>`;
 }
 function currentShippingFee(){return document.getElementById('combineShipping')?.checked?0:(orderShipBd?orderShipBd.rawFee:SHIPPING_FEE)}
+let combineEligibleOrders=[];
+/* 합배 대상 = 내 주문 중 취소되지 않았고, 배송비를 냈고, 관리자가 '합배제외'를 체크하지 않은 주문.
+   (배송중·배송완료 같은 상태가 아니라, 관리자가 주문내역에서 체크한 '합배제외'로 결정돼요.)
+   합배요청으로 접수된(배송비 0원) 주문은 대상이 될 수 없어요. */
 async function fetchCombineEligibleCount(){
+  combineEligibleOrders=[];
   try{
     if(!user)return 0;
-    const r=await sb.from('orders').select('id,status').eq('user_id',user.id).in('status',COMBINE_ELIGIBLE_STATUSES).limit(50);
+    const q=cols=>sb.from('orders').select(cols).eq('user_id',user.id).neq('status','취소').order('created_at',{ascending:false}).limit(20);
+    let usedFlag=true;
+    let r=await q('id,status,created_at,memo,items,combine_excluded');
+    if(r.error&&/combine_excluded/i.test(r.error.message||'')){usedFlag=false;r=await q('id,status,created_at,memo,items')}
+    if(r.error&&/memo/i.test(r.error.message||'')){usedFlag=false;r=await q('id,status,created_at,items')}
     if(r.error)throw r.error;
-    return (r.data||[]).length;
+    combineEligibleOrders=(r.data||[]).filter(o=>{
+      if(o.combine_excluded===true)return false;
+      if(!usedFlag&&!COMBINE_ELIGIBLE_STATUSES.includes(o.status))return false;   // 합배제외 칸이 아직 없으면 예전처럼 출고 전 주문만
+      const memo=String(o.memo||'');
+      if(memo.trim().startsWith('[합배요청]'))return false;
+      const t=memo.match(/\[배송비:(\d+)\]/);
+      if(t&&Number(t[1])<=0)return false;
+      return true;
+    });
+    return combineEligibleOrders.length;
   }catch(e){console.warn('합배 가능 주문 조회 실패:',e);return 0}
+}
+function combineOrderLabel(o){
+  const d=new Date(o.created_at),ds=isNaN(d)?'':(d.getMonth()+1)+'/'+d.getDate();
+  const items=Array.isArray(o.items)?o.items:[];
+  const first=items[0]&&items[0].name?String(items[0].name):'';
+  const more=items.length>1?' 외 '+(items.length-1)+'개':'';
+  return '#'+o.id+' · '+ds+' · '+first+more+' · '+o.status;
 }
 function updateOrderTotals(){
   const fee=currentShippingFee();
@@ -1103,12 +1130,19 @@ function updateOrderTotals(){
 }
 function renderCombineState(){
   const cb=document.getElementById('combineShipping');if(!cb)return;
-  const note=document.getElementById('combineShipNote2'),row=cb.closest('.combineShipRow');
-  const sepBlocked=!!(orderShipBd&&orderShipBd.separateCount>0);   // 배송비 별도 브랜드가 들어 있으면 합배요청 불가
+  const note=document.getElementById('combineShipNote2'),row=cb.closest('.combineShipRow'),wrap=document.getElementById('combineTargetWrap');
+  const sepBlocked=!!(orderShipBd&&orderShipBd.separateCount>0);   // 빠른배송 상품이 들어 있으면 합배요청 불가
   const ok=combineEligibleCount>0&&!sepBlocked;
   cb.disabled=!ok;if(!ok)cb.checked=false;
   if(row)row.classList.toggle('disabled',!ok);
-  if(note)note.textContent=sepBlocked?'빠른배송 상품이 포함된 주문은 합배요청이 안 돼요. (같은 브랜드 빠른배송 상품끼리는 묶음배송이 가능해요.)':(ok?('진행 중인 주문 '+combineEligibleCount+'건과 함께 발송돼요. 합배요청 시 배송비가 없어요.'):'진행 중인 기존 주문이 있을 때만 선택할 수 있어요. (이미 주문한 상품과 함께 받고 싶을 때만 체크해주세요.)');
+  if(note)note.textContent=sepBlocked?'빠른배송 상품이 포함된 주문은 합배요청이 안 돼요. (같은 브랜드 빠른배송 상품끼리는 묶음배송이 가능해요.)':(ok?('함께 받을 수 있는 내 주문 '+combineEligibleCount+'건이 있어요. 합배요청 시 배송비가 없어요.'):'함께 받을 수 있는 기존 주문이 있을 때만 선택할 수 있어요. 이미 출고된 주문과는 합배할 수 없어요. (이미 주문한 상품과 함께 받고 싶을 때만 체크해주세요.)');
+  if(wrap){
+    if(ok&&cb.checked){
+      const prev=(document.getElementById('combineTarget')||{}).value;
+      wrap.innerHTML='<label for="combineTarget">함께 받을 기존 주문</label><select id="combineTarget">'+combineEligibleOrders.map(o=>'<option value="'+safeText(o.id)+'"'+(String(o.id)===String(prev)?' selected':'')+'>'+safeText(combineOrderLabel(o))+'</option>').join('')+'</select><div class="small">선택한 주문과 같은 상자로 발송돼요. 배송지는 그 주문과 같은 곳으로 적용되고, 위에 입력한 배송지는 쓰이지 않아요.</div>';
+      wrap.hidden=false;
+    }else{wrap.hidden=true;wrap.innerHTML=''}
+  }
   updateOrderTotals();
 }
 async function initCombineOption(){
@@ -1179,7 +1213,7 @@ function openOrder(itemsOverride=null){
   const discount=Math.max(0,normalTotal-total);
   const bd=shippingBreakdown(itemsToOrder,false);
   const rows=itemsToOrder.map(x=>{const p=products.find(p=>String(p.id)===String(x.id));if(!p)return '';const line=(getPrice(p)+Number(x.add||0))*x.qty;return `<div class="orderMini"><img src="${p.images?.[0]||''}" alt="${p.name}"><div class="orderMiniText"><div class="orderMiniName">${p.name}</div><div class="orderMiniOption">${x.color} / ${x.size} · ${x.qty}개</div></div><div class="orderMiniPrice">${won(line)}</div></div>`}).join('');
-  el.innerHTML=`<div class="inner"><div class="topbar"><button class="back" onclick="openCart()">← 장바구니</button><b>주문서</b><span></span></div><div class="orderSummary">${excludedCount?`<div class="soldOutNotice">품절·판매 종료된 상품 ${excludedCount}개는 제외하고 주문서를 작성해요.</div>`:''}${checkoutDraft?`<div style="padding:0 0 9px;color:#9b6f55;font-weight:600">${checkoutSelectedKeys?'선택 주문 상품 (나머지 상품은 장바구니에 그대로 남아요)':'바로 구매 상품'}</div>`:''}${rows}<div style="padding-top:8px;font-size:13px;line-height:1.8"><div style="display:flex;justify-content:space-between"><span>정상가</span><b>${won(normalTotal)}</b></div>${member&&discount>0?`<div style="display:flex;justify-content:space-between;color:#9b6f55"><span>회원특별할인</span><b>- ${won(discount)}</b></div>`:''}<div style="display:flex;justify-content:space-between;border-top:1px solid var(--line);margin-top:8px;padding-top:8px;font-size:14px"><span>상품금액</span><b>${won(total)}</b></div><div style="display:flex;justify-content:space-between"><span>배송비</span><b id="orderShipFee">${won(bd.fee)}</b></div><div id="orderShipNote">${shipNoteHtml(bd)}</div><div style="display:flex;justify-content:space-between;border-top:1px solid var(--line);margin-top:8px;padding-top:8px;font-size:15px;font-weight:700"><span id="orderGrandLabel">배송비 포함 총액</span><b id="orderGrandTotal">${won(total+bd.fee)}</b></div></div></div><div class="orderForm"><label>성함</label><input id="orderName" placeholder="성함을 입력해주세요"><label>연락처</label><input id="orderPhone" placeholder="연락처를 입력해주세요"><label>배송지 <span style="font-size:11px;color:var(--muted);font-weight:400">(주소를 정확히 입력해주세요.)</span></label><input id="orderAddress" placeholder="배송지를 직접 입력해주세요"><label class="saveShipRow" for="saveShipping"><input type="checkbox" id="saveShipping"><span>이 배송지 저장하기 <small>(다음 주문부터 자동으로 입력돼요)</small></span></label><div class="savedShipNote" id="savedShipNote" hidden></div><label class="combineShipRow" for="combineShipping"><input type="checkbox" id="combineShipping" disabled onchange="updateOrderTotals()"><span>합배요청</span></label><div class="combineShipNote" id="combineShipNote2" style="font-weight:700;color:var(--ink)">진행 중인 기존 주문을 확인하는 중이에요...</div><div class="combineShipNote">※ 합배요청 시 배송기간이 늘어날 수 있다는 점 참고해주세요.</div><div class="checkoutPoints"><div class="checkoutPointsHead"><span>보유 적립금</span><b id="checkoutPointsBalance">조회 중...</b></div><div class="checkoutPointsInputRow"><div><label for="pointsToUse">사용할 적립금 (1원 = 1P)</label><input id="pointsToUse" type="number" min="0" step="1" inputmode="numeric" value="0" disabled oninput="updateCheckoutPointsPreview()" onblur="normalizeCheckoutPointsInput()"></div><button type="button" onclick="useAllLoyaltyPoints()" id="useAllPointsButton" disabled>모두 사용</button></div><div id="checkoutPointsHint" class="checkoutPointsHint">적립금 잔액을 불러오고 있어요.</div><div class="checkoutPointsTotal"><span>적립금 적용 후 입금 예정액<br><small id="checkoutShipLabel" style="font-weight:400;color:var(--muted)">배송비 ${won(bd.fee)} 포함</small></span><b id="checkoutPointsFinalTotal">${won(total+bd.fee)}</b></div></div>${ORDER_NOTICE_HTML}<button class="primary" id="orderSubmitBtn" disabled style="padding:13px;border:0;border-radius:11px;background:var(--ink);color:white;cursor:pointer" onclick="submitOrder()">주문서 제출하기</button><div class="onAgreeHint" id="orderAgreeHint">위 안내를 확인하고 동의에 체크하면 제출할 수 있어요.</div></div></div>`;
+  el.innerHTML=`<div class="inner"><div class="topbar"><button class="back" onclick="openCart()">← 장바구니</button><b>주문서</b><span></span></div><div class="orderSummary">${excludedCount?`<div class="soldOutNotice">품절·판매 종료된 상품 ${excludedCount}개는 제외하고 주문서를 작성해요.</div>`:''}${checkoutDraft?`<div style="padding:0 0 9px;color:#9b6f55;font-weight:600">${checkoutSelectedKeys?'선택 주문 상품 (나머지 상품은 장바구니에 그대로 남아요)':'바로 구매 상품'}</div>`:''}${rows}<div style="padding-top:8px;font-size:13px;line-height:1.8"><div style="display:flex;justify-content:space-between"><span>정상가</span><b>${won(normalTotal)}</b></div>${member&&discount>0?`<div style="display:flex;justify-content:space-between;color:#9b6f55"><span>회원특별할인</span><b>- ${won(discount)}</b></div>`:''}<div style="display:flex;justify-content:space-between;border-top:1px solid var(--line);margin-top:8px;padding-top:8px;font-size:14px"><span>상품금액</span><b>${won(total)}</b></div><div style="display:flex;justify-content:space-between"><span>배송비</span><b id="orderShipFee">${won(bd.fee)}</b></div><div id="orderShipNote">${shipNoteHtml(bd)}</div><div style="display:flex;justify-content:space-between;border-top:1px solid var(--line);margin-top:8px;padding-top:8px;font-size:15px;font-weight:700"><span id="orderGrandLabel">배송비 포함 총액</span><b id="orderGrandTotal">${won(total+bd.fee)}</b></div></div></div><div class="orderForm"><label>성함</label><input id="orderName" placeholder="성함을 입력해주세요"><label>연락처</label><input id="orderPhone" placeholder="연락처를 입력해주세요"><label>배송지 <span style="font-size:11px;color:var(--muted);font-weight:400">(주소를 정확히 입력해주세요.)</span></label><input id="orderAddress" placeholder="배송지를 직접 입력해주세요"><label class="saveShipRow" for="saveShipping"><input type="checkbox" id="saveShipping"><span>이 배송지 저장하기 <small>(다음 주문부터 자동으로 입력돼요)</small></span></label><div class="savedShipNote" id="savedShipNote" hidden></div><label class="combineShipRow" for="combineShipping"><input type="checkbox" id="combineShipping" disabled onchange="renderCombineState()"><span>합배요청</span></label><div class="combineShipNote" id="combineShipNote2" style="font-weight:700;color:var(--ink)">진행 중인 기존 주문을 확인하는 중이에요...</div><div class="combineTargetWrap" id="combineTargetWrap" hidden></div><div class="combineShipNote">※ 합배요청 시 배송기간이 늘어날 수 있다는 점 참고해주세요.</div><div class="checkoutPoints"><div class="checkoutPointsHead"><span>보유 적립금</span><b id="checkoutPointsBalance">조회 중...</b></div><div class="checkoutPointsInputRow"><div><label for="pointsToUse">사용할 적립금 (1원 = 1P)</label><input id="pointsToUse" type="number" min="0" step="1" inputmode="numeric" value="0" disabled oninput="updateCheckoutPointsPreview()" onblur="normalizeCheckoutPointsInput()"></div><button type="button" onclick="useAllLoyaltyPoints()" id="useAllPointsButton" disabled>모두 사용</button></div><div id="checkoutPointsHint" class="checkoutPointsHint">적립금 잔액을 불러오고 있어요.</div><div class="checkoutPointsTotal"><span>적립금 적용 후 입금 예정액<br><small id="checkoutShipLabel" style="font-weight:400;color:var(--muted)">배송비 ${won(bd.fee)} 포함</small></span><b id="checkoutPointsFinalTotal">${won(total+bd.fee)}</b></div></div>${ORDER_NOTICE_HTML}<button class="primary" id="orderSubmitBtn" disabled style="padding:13px;border:0;border-radius:11px;background:var(--ink);color:white;cursor:pointer" onclick="submitOrder()">주문서 제출하기</button><div class="onAgreeHint" id="orderAgreeHint">위 안내를 확인하고 동의에 체크하면 제출할 수 있어요.</div></div></div>`;
   orderProductTotal=total;orderShipBd=bd;
   updateOrderSubmitState();
   initCombineOption();
@@ -1244,7 +1278,9 @@ async function submitOrder(){
   const wantSaveShipping=!!document.getElementById('saveShipping')?.checked;
   const combineShipping=!!document.getElementById('combineShipping')?.checked;
   if(combineShipping&&(await fetchCombineEligibleCount())<1){combineEligibleCount=0;renderCombineState();return alert('합배요청은 진행 중인 기존 주문이 있을 때만 할 수 있어요.\n합배요청 체크가 해제되었어요. 확인 후 다시 주문해주세요.')}
-  let memoToSend=combineShipping?('[합배요청]'+(memo?' '+memo:'')):memo;
+  const combineTargetId=combineShipping?(document.getElementById('combineTarget')||{}).value:'';
+  if(combineShipping&&!combineTargetId)return alert('함께 받을 기존 주문을 선택해주세요.');
+  let memoToSend=combineShipping?('[합배요청]'+(combineTargetId?' [합배대상 #'+combineTargetId+']':'')+(memo?' '+memo:'')):memo;
   const isDirectBuy=Array.isArray(checkoutDraft);
   if(!isDirectBuy)loadCart();
   const sourceItems=isDirectBuy?checkoutDraft:cart;
