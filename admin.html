@@ -3190,6 +3190,24 @@ function renderOrders(){
     el.onclick=function(event){const button=event.target.closest('[data-order-product-link]');if(!button||!el.contains(button))return;openOrderedProduct(button.dataset.productId,button.dataset.productName)};
   }catch(e){el.innerHTML='<p class="note">'+escapeOrderText(e.message)+'</p>'}
 }
+/* 예전에 이미 '배송완료'로 바꿔둔 주문도 합배제외로 자동 처리 (이 브라우저에서 처음 한 번만 실행돼요)
+   - 합배제외 칸(BYJAEI_combine_exclude.sql)이 아직 없으면 건너뛰고, SQL을 실행한 뒤 다시 열면 그때 처리돼요.
+   - 처리된 뒤에 직접 푼 합배제외는 다시 체크되지 않아요. */
+async function backfillCombineExclude(data){
+  const KEY='byjaei_cx_backfill_v1';
+  try{
+    if(localStorage.getItem(KEY))return;
+    if(!Array.isArray(data)||!data.length||!data.some(o=>Object.prototype.hasOwnProperty.call(o,'combine_excluded')))return;
+    const targets=data.filter(o=>o.status==='배송완료'&&o.combine_excluded!==true);
+    if(targets.length){
+      const r=await api('/rest/v1/orders?status=eq.'+encodeURIComponent('배송완료')+'&or=(combine_excluded.is.null,combine_excluded.eq.false)',{method:'PATCH',body:JSON.stringify({combine_excluded:true}),headers:{'Prefer':'return=representation'}});
+      if(!Array.isArray(r)||!r.length)throw new Error('배송완료 주문을 합배제외로 바꾸지 못했어요. (orders 수정 권한을 확인해주세요)');
+      data.forEach(o=>{if(o.status==='배송완료')o.combine_excluded=true});
+      console.info('배송완료 주문 '+r.length+'건을 합배제외로 자동 처리했어요.');
+    }
+    localStorage.setItem(KEY,'1');
+  }catch(e){console.warn('배송완료 주문 합배제외 자동 처리 실패:',e&&e.message||e)}
+}
 async function loadOrders(){
   const el=$('orders');
   try{
@@ -3200,6 +3218,7 @@ async function loadOrders(){
     try{const productBrands=await apiAll('/rest/v1/products?select=id,brand&order=id.asc');brandByProductId=Object.fromEntries((productBrands||[]).map(p=>[String(p.id),String(p.brand||'').trim()]))}catch(brandError){console.warn('주문 상품의 브랜드명을 불러오지 못했어요.',brandError)}
     let wholesaleByProductId={},wholesaleLoadError=false;
     try{const costRows=await api('/rest/v1/product_private_costs?select=product_id,wholesale_price');wholesaleByProductId=Object.fromEntries((costRows||[]).map(row=>[String(row.product_id),row.wholesale_price]))}catch(costError){wholesaleLoadError=true;console.warn('도매가를 불러오지 못했어요. BYJAEI_private_wholesale_setup.sql 설정을 확인해주세요.',costError)}
+    await backfillCombineExclude(data);
     window.__orderCtx={data,emailByUserId,brandByProductId,wholesaleByProductId,wholesaleLoadError};
     renderOrders();
   }catch(e){el.innerHTML='<p class="note">'+escapeOrderText(e.message)+'</p>'}
