@@ -944,6 +944,22 @@ function parseBulkExcel(buffer){
     if(hi>=0){rows={sheet:sn,headerRaw:arr[hi].map(c=>String(c??'').trim()),header:arr[hi].map(bulkNorm),data:arr.slice(hi+1)};break}
   }
   if(!rows)throw new Error('엑셀에서 "상품명" 열이 있는 시트를 찾지 못했어요. (시트: '+wb.SheetNames.join(', ')+')');
+  /* 가격 한 칸에 "도가 5,000 / 판가 6,400"처럼 같이 적힌 열은 도매가·판매가 두 열로 나눠요 (가격, 가격2 … 모두) */
+  {
+    const wRe=/(?:도매가|도가)\s*[:：]?\s*(\d[\d,]*)/,rRe=/(?:판매가|판가|소매가|소비자가)\s*[:：]?\s*(\d[\d,]*)/;
+    for(let c=rows.header.length-1;c>=0;c--){
+      if(!rows.data.some(r=>wRe.test(String(r[c]??''))&&/원|가|\//.test(String(r[c]))))continue;
+      if(!/가격|금액|단가|도가|판가|price/.test(rows.header[c]||''))continue;
+      rows.data=rows.data.map(r=>{
+        const t=String(r[c]??''),w=t.match(wRe),p=t.match(rRe),a=r.slice();
+        while(a.length<rows.header.length)a.push('');
+        a.splice(c,1,w?w[1]:t,p?p[1]:'');return a;
+      });
+      rows.header.splice(c,1,'도매가','판매가');rows.headerRaw.splice(c,1,'도매가','판매가');
+    }
+    const bc=rows.header.findIndex(h=>h&&h.includes('브랜드'));
+    if(bc>=0)rows.data=rows.data.map(r=>{const a=r.slice();a[bc]=String(a[bc]??'').replace(/^\s*원도가\s*\)+\s*/,'');return a});
+  }
   const wholesaleH=h=>h.includes('도매')||h.includes('도가')||h.includes('공급가')||h.includes('매입');
   const retailH=h=>!wholesaleH(h)&&(h.includes('소매')||h.includes('소비자')||h.includes('판매')||h.includes('판가')||h.includes('상품가')||h.includes('권장')||h==='가격'||h==='price');
   const isSizeExtraH=h=>h.includes('사이즈')&&(h.includes('추가')||h.includes('옵션가')||h.includes('차액'));
